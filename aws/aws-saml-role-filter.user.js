@@ -1,18 +1,55 @@
 // ==UserScript==
 // @name         AWS SAML Role Filter
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  Allows users to search and select SAML roles during the AWS Console login process.
 // @author       Fabiano Pimentel
 // @match        https://signin.aws.amazon.com/saml
 // @icon         https://www.google.com/s2/favicons?domain=aws.amazon.com
+// @contributors CaioAugustoo, EdgarSandi
 // ==/UserScript==
+
+const DEFAULT_SAML_ROLE_LABEL = "PUT_YOUR_DEFAULT_SAML_ROLE_NAME_HERE";
 
 window.clearSearch = function () {
   $("#searchbox > input").val("");
   $("#searchbox > input").focus();
   $("#searchbox > input").keyup();
 };
+
+function reorderRoles() {
+  if (!DEFAULT_SAML_ROLE_LABEL || DEFAULT_SAML_ROLE_LABEL.trim() === "") {
+    return;
+  }
+
+  const needle = DEFAULT_SAML_ROLE_LABEL.toLowerCase();
+
+  $("fieldset > div.saml-account").each(function () {
+    const accountInner = $(this).children(".saml-account");
+    if (!accountInner.length) return;
+
+    const roles = accountInner.children(".saml-role");
+    if (!roles.length) return;
+
+    let defaultRole = null;
+
+    roles.each(function () {
+      const roleText = $(this)
+        .find(".saml-role-description")
+        .text()
+        .toLowerCase();
+
+      if (roleText.indexOf(needle) !== -1) {
+        defaultRole = $(this);
+        return false;
+      }
+    });
+
+    if (defaultRole) {
+      defaultRole.prependTo(accountInner);
+    }
+  });
+}
 
 $("#saml_form > p").before(
   '<div id="searchbar">\
@@ -72,7 +109,7 @@ $("#searchbox > input").keydown(function (e) {
 
 $("#searchbox > input").keyup(function (e) {
   if (e.which === 40) {
-    SelectFirst()
+    SelectFirst();
     return;
   }
 
@@ -176,6 +213,22 @@ window.addEventListener(
         };
       }
     );
+
+    reorderRoles();
+    if (DEFAULT_SAML_ROLE_LABEL && DEFAULT_SAML_ROLE_LABEL.trim() !== "") {
+      const needle = DEFAULT_SAML_ROLE_LABEL.toLowerCase();
+      const radios = document.querySelectorAll("#saml_form input[name=roleIndex]");
+
+      for (const radio of radios) {
+        const container = radio.closest("div") || radio.parentElement;
+        const text = (container ? container.textContent : "").toLowerCase();
+
+        if (text.indexOf(needle) !== -1) {
+          radio.checked = true;
+          break;
+        }
+      }
+    }
   },
   false
 );
@@ -194,4 +247,3 @@ function SelectFirst() {
     .children("input")
     .prop("checked", true);
 }
-
